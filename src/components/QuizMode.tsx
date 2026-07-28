@@ -33,15 +33,23 @@ export interface DynamicQuizItem {
 }
 
 export const QuizMode: React.FC<Props> = ({ deck, onBack }) => {
-  // Configurable Quiz filters
-  const [selectedFormat, setSelectedFormat] = useState<QuizType | 'all'>('all');
+  // Configurable Quiz filters: allow multiple format selection or 'all'
+  const [selectedFormats, setSelectedFormats] = useState<QuizType[] | 'all'>('all');
   const [selectedDifficulty, setSelectedDifficulty] = useState<FlashcardDifficulty | 'all'>('all');
   const [itemCount, setItemCount] = useState<number>(() => Math.min(10, Math.max(5, deck.cards.length)));
+
+  const ALL_FORMAT_OPTIONS: { id: QuizType; label: string }[] = [
+    { id: 'multiple-choice', label: 'Multiple Choice' },
+    { id: 'fill-in-blank', label: 'Fill in Blank' },
+    { id: 'true-false', label: 'True / False' },
+    { id: 'matching', label: 'Matching' },
+    { id: 'enumeration', label: 'Enumeration' },
+  ];
 
   // Build Quiz items from deck cards
   const generateQuizQuestions = (
     cards: Flashcard[],
-    targetFormat: QuizType | 'all',
+    targetFormats: QuizType[] | 'all',
     targetDiff: FlashcardDifficulty | 'all',
     limit: number
   ): DynamicQuizItem[] => {
@@ -54,18 +62,13 @@ export const QuizMode: React.FC<Props> = ({ deck, onBack }) => {
     const shuffled = [...pool].sort(() => 0.5 - Math.random()).slice(0, limit);
     const allAnswers = cards.map((c) => c.answer);
 
-    const availableFormats: QuizType[] = [
-      'multiple-choice',
-      'fill-in-blank',
-      'true-false',
-      'matching',
-      'enumeration',
-    ];
+    const availableFormats: QuizType[] =
+      targetFormats === 'all' || targetFormats.length === 0
+        ? ['multiple-choice', 'fill-in-blank', 'true-false', 'matching', 'enumeration']
+        : targetFormats;
 
     return shuffled.map((card, idx) => {
-      let qType: QuizType = targetFormat === 'all'
-        ? availableFormats[idx % availableFormats.length]
-        : targetFormat;
+      const qType: QuizType = availableFormats[idx % availableFormats.length];
 
       if (qType === 'multiple-choice') {
         const wrongPool = allAnswers.filter((a) => a !== card.answer);
@@ -83,41 +86,42 @@ export const QuizMode: React.FC<Props> = ({ deck, onBack }) => {
 
       if (qType === 'true-false') {
         const isTrue = Math.random() > 0.5;
-        let statement = card.question;
         let answer = isTrue ? 'TRUE' : 'FALSE';
 
+        const cleanQuestion = card.question.trim().replace(/\?$/, '');
+
+        let statement = '';
         if (!isTrue && pool.length > 1) {
-          const otherCard = pool.find((c) => c.id !== card.id);
-          if (otherCard) {
-            statement = `${card.question} (Answer: ${otherCard.answer.substring(0, 60)}...)`;
-          }
+          const otherCards = pool.filter((c) => c.id !== card.id);
+          const otherCard =
+            otherCards[Math.floor(Math.random() * otherCards.length)] || otherCards[0];
+          statement = `For "${cleanQuestion}", the corresponding definition/detail is: "${otherCard.answer}"`;
         } else {
-          statement = `${card.question} (Answer: ${card.answer})`;
+          statement = `For "${cleanQuestion}", the corresponding definition/detail is: "${card.answer}"`;
         }
 
         return {
           id: `q_${idx}`,
           card,
           type: 'true-false',
-          question: `True or False: ${statement}`,
+          question: `Evaluate statement: ${statement}`,
           correctAnswer: answer,
           isTrueStatement: isTrue,
         };
       }
 
       if (qType === 'matching') {
-        const pairsPool = pool.slice(0, 3).map((c) => ({
-          term: c.question.length > 30 ? c.question.substring(0, 30) + '...' : c.question,
-          definition: c.answer.length > 40 ? c.answer.substring(0, 40) + '...' : c.answer,
-        }));
+        const wrongPool = allAnswers.filter((a) => a !== card.answer);
+        const wrong = wrongPool.sort(() => 0.5 - Math.random()).slice(0, 3);
+        const options = [card.answer, ...wrong].sort(() => 0.5 - Math.random());
 
         return {
           id: `q_${idx}`,
           card,
           type: 'matching',
-          question: `Match the concept with its correct definition:`,
+          question: `Match the concept below with its correct definition or key detail:`,
           correctAnswer: card.answer,
-          matchingPairs: pairsPool,
+          options,
         };
       }
 
@@ -149,7 +153,7 @@ export const QuizMode: React.FC<Props> = ({ deck, onBack }) => {
   };
 
   const [questions, setQuestions] = useState<DynamicQuizItem[]>(() =>
-    generateQuizQuestions(deck.cards, selectedFormat, selectedDifficulty, itemCount)
+    generateQuizQuestions(deck.cards, selectedFormats, selectedDifficulty, itemCount)
   );
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -164,9 +168,40 @@ export const QuizMode: React.FC<Props> = ({ deck, onBack }) => {
 
   const currentQ = questions[currentIndex];
 
+  const isFormatSelected = (fmt: QuizType) => {
+    if (selectedFormats === 'all') return true;
+    return selectedFormats.includes(fmt);
+  };
+
+  const toggleFormat = (fmt: QuizType) => {
+    let nextFormats: QuizType[] | 'all';
+    if (selectedFormats === 'all') {
+      nextFormats = [fmt];
+    } else {
+      if (selectedFormats.includes(fmt)) {
+        const remaining = selectedFormats.filter((f) => f !== fmt);
+        nextFormats = remaining.length === 0 ? 'all' : remaining;
+      } else {
+        const added = [...selectedFormats, fmt];
+        nextFormats = added.length === ALL_FORMAT_OPTIONS.length ? 'all' : added;
+      }
+    }
+    setSelectedFormats(nextFormats);
+    setQuestions(generateQuizQuestions(deck.cards, nextFormats, selectedDifficulty, itemCount));
+    setCurrentIndex(0);
+    setIsAnswered(false);
+  };
+
+  const handleSelectAllFormats = () => {
+    setSelectedFormats('all');
+    setQuestions(generateQuizQuestions(deck.cards, 'all', selectedDifficulty, itemCount));
+    setCurrentIndex(0);
+    setIsAnswered(false);
+  };
+
   const handleRestartQuiz = () => {
     setQuestions(
-      generateQuizQuestions(deck.cards, selectedFormat, selectedDifficulty, itemCount)
+      generateQuizQuestions(deck.cards, selectedFormats, selectedDifficulty, itemCount)
     );
     setCurrentIndex(0);
     setUserInput('');
@@ -183,7 +218,7 @@ export const QuizMode: React.FC<Props> = ({ deck, onBack }) => {
     let isCorrect = false;
     let selectedText = '';
 
-    if (currentQ.type === 'multiple-choice') {
+    if (currentQ.type === 'multiple-choice' || currentQ.type === 'matching') {
       if (!selectedMcOption) return;
       selectedText = selectedMcOption;
       isCorrect = selectedMcOption === currentQ.correctAnswer;
@@ -274,44 +309,74 @@ export const QuizMode: React.FC<Props> = ({ deck, onBack }) => {
       </div>
 
       {/* Filter and Item Count Control Strip */}
-      <div className="bg-[#F1F0ED] border border-[#141414] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] font-bold uppercase text-[#141414]">Format:</span>
-          <select
-            value={selectedFormat}
-            onChange={(e) => {
-              setSelectedFormat(e.target.value as any);
-              setQuestions(generateQuizQuestions(deck.cards, e.target.value as any, selectedDifficulty, itemCount));
-              setCurrentIndex(0);
-              setIsAnswered(false);
-            }}
-            className="bg-white border border-[#141414] text-[10px] font-bold uppercase px-2 py-1 text-[#141414]"
-          >
-            <option value="all">All Formats Mix</option>
-            <option value="multiple-choice">Multiple Choice</option>
-            <option value="fill-in-blank">Fill in the Blank</option>
-            <option value="matching">Matching Type</option>
-            <option value="enumeration">Enumeration</option>
-            <option value="true-false">True or False</option>
-          </select>
+      <div className="bg-[#F1F0ED] border border-[#141414] p-3 space-y-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Filter className="w-3.5 h-3.5 text-[#141414]" />
+            <span className="text-[10px] font-bold uppercase text-[#141414]">Select Formats:</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold uppercase text-[#141414]">Items: {itemCount}</span>
+            <input
+              type="range"
+              min={3}
+              max={Math.max(5, deck.cards.length)}
+              value={itemCount}
+              onChange={(e) => {
+                const count = Number(e.target.value);
+                setItemCount(count);
+                setQuestions(generateQuizQuestions(deck.cards, selectedFormats, selectedDifficulty, count));
+                setCurrentIndex(0);
+                setIsAnswered(false);
+              }}
+              className="w-24 accent-[#141414]"
+            />
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-bold uppercase text-[#141414]">Items: {itemCount}</span>
-          <input
-            type="range"
-            min={3}
-            max={Math.max(5, deck.cards.length)}
-            value={itemCount}
-            onChange={(e) => {
-              const count = Number(e.target.value);
-              setItemCount(count);
-              setQuestions(generateQuizQuestions(deck.cards, selectedFormat, selectedDifficulty, count));
-              setCurrentIndex(0);
-              setIsAnswered(false);
-            }}
-            className="w-24 accent-[#141414]"
-          />
+        {/* Format Selector Pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleSelectAllFormats}
+            className={`px-2.5 py-1 text-[10px] font-bold uppercase border transition-all flex items-center gap-1 ${
+              selectedFormats === 'all'
+                ? 'bg-[#FFD700] border-[#141414] text-[#141414] shadow-[2px_2px_0px_#141414]'
+                : 'bg-white border-[#141414] text-zinc-600 hover:bg-[#EBE9E4]'
+            }`}
+          >
+            <Shuffle className="w-3 h-3" />
+            All Formats Mix
+          </button>
+
+          {ALL_FORMAT_OPTIONS.map((fmt) => {
+            const isSelected = isFormatSelected(fmt.id);
+            const isIndividualActive = isSelected && selectedFormats !== 'all';
+
+            return (
+              <button
+                key={fmt.id}
+                type="button"
+                onClick={() => toggleFormat(fmt.id)}
+                className={`px-2.5 py-1 text-[10px] font-bold uppercase border transition-all flex items-center gap-1 ${
+                  isIndividualActive
+                    ? 'bg-[#141414] border-[#141414] text-white shadow-[2px_2px_0px_#141414]'
+                    : selectedFormats === 'all'
+                    ? 'bg-white border-dashed border-zinc-400 text-zinc-700 hover:border-[#141414]'
+                    : 'bg-white border-[#141414] text-zinc-400 hover:bg-[#EBE9E4]'
+                }`}
+                title={
+                  selectedFormats === 'all'
+                    ? `Click to filter solely by ${fmt.label}`
+                    : `Toggle ${fmt.label}`
+                }
+              >
+                {isIndividualActive && <Check className="w-3 h-3 text-[#FFD700]" />}
+                {fmt.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -409,53 +474,75 @@ export const QuizMode: React.FC<Props> = ({ deck, onBack }) => {
               </div>
 
               {isAnswered && (
-                <div className="p-3 bg-white border border-[#141414] text-xs">
-                  <span className="font-bold text-[#141414] uppercase text-[10px] block mb-1">
-                    Correct Answer:
+                <div className="p-3 bg-white border border-[#141414] text-xs space-y-1">
+                  <span className="font-bold text-[#141414] uppercase text-[10px] block">
+                    Evaluation Result:
                   </span>
-                  <p className="font-bold text-[#141414]">{currentQ.correctAnswer}</p>
+                  <p className="font-bold text-[#141414]">
+                    This statement is {currentQ.correctAnswer}.
+                  </p>
+                  {!currentQ.isTrueStatement && (
+                    <p className="text-zinc-700 text-[11px] mt-1.5 border-t border-zinc-200 pt-1.5">
+                      <strong className="text-[#141414] uppercase text-[10px] block">Actual Fact:</strong>
+                      {currentQ.card.answer}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
           )}
 
           {/* FORMAT 3: Matching Type */}
-          {currentQ.type === 'matching' && currentQ.matchingPairs && (
+          {currentQ.type === 'matching' && currentQ.options && (
             <div className="space-y-3">
-              <p className="text-[10px] font-bold uppercase text-zinc-600">
-                Study pair references below:
-              </p>
+              <div className="p-3 bg-white border-2 border-[#141414] shadow-[2px_2px_0px_#141414]">
+                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider block mb-1">
+                  Target Concept / Term:
+                </span>
+                <p className="text-sm font-bold text-[#141414]">{currentQ.card.question}</p>
+              </div>
+
+              <span className="text-[10px] font-bold uppercase text-[#141414] block pt-1">
+                Select the matching definition:
+              </span>
+
               <div className="space-y-2">
-                {currentQ.matchingPairs.map((pair, idx) => (
-                  <div key={idx} className="p-2.5 bg-white border border-[#141414] text-xs grid grid-cols-2 gap-2">
-                    <span className="font-bold text-[#141414] border-r border-[#141414] pr-2">
-                      {pair.term}
-                    </span>
-                    <span className="text-zinc-800">{pair.definition}</span>
-                  </div>
-                ))}
-              </div>
+                {currentQ.options.map((option, idx) => {
+                  const isSelected = selectedMcOption === option;
+                  const isCorrectOption = option === currentQ.correctAnswer;
 
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase text-[#141414]">
-                  Write your answer / summary:
-                </label>
-                <input
-                  type="text"
-                  value={userInput}
-                  onChange={(e) => setUserInput(e.target.value)}
-                  placeholder="TYPE YOUR ANSWER..."
-                  disabled={isAnswered}
-                  className="w-full p-2.5 bg-white border border-[#141414] text-xs font-bold text-[#141414] focus:outline-none"
-                />
-              </div>
+                  let btnStyle = 'border-[#141414] bg-white hover:bg-[#EBE9E4] text-[#141414]';
+                  if (isAnswered) {
+                    if (isCorrectOption) {
+                      btnStyle = 'border-2 border-[#141414] bg-[#99FF99] text-[#141414] font-bold';
+                    } else if (isSelected) {
+                      btnStyle = 'border-2 border-[#141414] bg-[#FF4444] text-white font-bold';
+                    } else {
+                      btnStyle = 'border-[#141414] bg-white opacity-40';
+                    }
+                  } else if (isSelected) {
+                    btnStyle = 'border-2 border-[#141414] bg-[#141414] text-[#E4E3E0] font-bold';
+                  }
 
-              {isAnswered && (
-                <div className="p-3 bg-white border border-[#141414] text-xs">
-                  <span className="font-bold uppercase text-[10px] block mb-1">Full Answer:</span>
-                  <p className="font-semibold text-[#141414]">{currentQ.correctAnswer}</p>
-                </div>
-              )}
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={isAnswered}
+                      onClick={() => setSelectedMcOption(option)}
+                      className={`w-full p-3 border text-xs text-left transition-all flex items-start justify-between gap-3 ${btnStyle}`}
+                    >
+                      <span className="font-medium">{option}</span>
+                      {isAnswered && isCorrectOption && (
+                        <CheckCircle2 className="w-4 h-4 text-[#141414] shrink-0 mt-0.5" />
+                      )}
+                      {isAnswered && isSelected && !isCorrectOption && (
+                        <XCircle className="w-4 h-4 text-white shrink-0 mt-0.5" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
