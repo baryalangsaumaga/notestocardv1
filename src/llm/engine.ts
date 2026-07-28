@@ -173,7 +173,8 @@ async function generateCardsViaServerApi(
   config?: GenerationConfig,
   mode?: LLMEngineMode
 ): Promise<RawFlashcard[]> {
-  const res = await fetch('/api/generate-cards', {
+  const apiBase = import.meta.env.VITE_API_BASE_URL || '';
+  const res = await fetch(`${apiBase}/api/generate-cards`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ chunkText, sourceLabel, config, mode }),

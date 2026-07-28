@@ -52,12 +52,48 @@ Powered by **Gemini 3.6 Flash** (Server AI) and local **WebLLM** (Llama-3.2-3B v
 
 ---
 
+## 📱 Mobile Setup with Capacitor
+
+Notes to Card is configured for native mobile cross-platform build using **Capacitor** (`com.notestocard.app`).
+
+### Initializing Mobile Projects
+
+1. **Build the web application:**
+   ```bash
+   npm run build
+   ```
+
+2. **Add Native Android & iOS Platforms:**
+   ```bash
+   npm run cap:add:android
+   npm run cap:add:ios
+   ```
+
+3. **Sync Web Assets to Native Projects:**
+   ```bash
+   npm run cap:sync
+   ```
+
+4. **Open in Android Studio or Xcode:**
+   ```bash
+   npm run cap:open:android
+   npm run cap:open:ios
+   ```
+
+5. **(Optional) Configure API Host:**
+   If running the web backend on a remote Cloud Run or server instance, specify `VITE_API_BASE_URL` in `.env` before running `npm run build`:
+   ```env
+   VITE_API_BASE_URL=https://your-api-domain.com
+   ```
+
+---
+
 ## 🛠️ Built With
 
-- **Frontend**: React 18, Vite, TypeScript, Tailwind CSS, Lucide Icons, Motion
+- **Frontend & Mobile**: React 18, Vite, TypeScript, Tailwind CSS, Lucide Icons, Capacitor
 - **Backend / API**: Express.js server bundled with Esbuild
 - **AI Models**: Google `@google/genai` (Gemini 3.6 Flash), `@mlc-ai/web-llm`
-- **PDF Parsing**: `pdfjs-dist`
+- **PDF & Document Parsing**: `pdfjs-dist`, `tesseract.js`, `mammoth`
 
 ---
 
