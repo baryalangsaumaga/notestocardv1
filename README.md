@@ -1,11 +1,66 @@
-<div align="center">
+# Notes to Card 📇✨
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Notes to Card** is an AI-powered study companion designed for students to automatically turn lecture notes, textbook PDFs, slides, image snippets, and raw study material into structured flashcards and interactive practice quizzes.
 
-  <h1>Built with AI Studio</h2>
+Powered by **Gemini 3.6 Flash** (Server AI) and local **WebLLM** (Llama-3.2-3B via WebGPU), Notes to Card provides fast, tailored flashcard generation with active recall and spaced repetition features.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+---
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## 🌟 Key Features
 
-</div>
+- 📑 **Multi-Format Note Parsing**: Upload or paste PDF files, TXT documents, slides, images, or raw text.
+- ⚡ **Dual AI Engines**:
+  - **Server AI (Gemini 3.6 Flash)**: Fast server-side flashcard generation.
+  - **Local WebLLM (In-Browser Llama-3.2-3B)**: 100% private in-browser generation using WebGPU.
+- 🎯 **Custom Flashcard Types**: Supports Concept/Definition, True or False, Multiple Choice, and Question & Answer flashcard formats.
+- 🧠 **Interactive Quiz Mode**: Test your knowledge with automatically generated practice quizzes featuring instant scoring and feedback.
+- 📊 **Spaced Repetition & Performance Analytics**: Track mastery per deck, review schedules, and study streaks.
+- 📦 **Export & Import**: Export flashcard decks to JSON or printable study sheets.
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+- Node.js (v18 or higher)
+- npm or yarn
+
+### Installation
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/baryalangsaumaga/notestocard.git
+   cd notestocard
+   ```
+
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+3. **Set up Environment Variables:**
+   Create a `.env` file in the root directory and specify your Gemini API key:
+   ```env
+   GEMINI_API_KEY=your_gemini_api_key_here
+   ```
+
+4. **Run the local dev server:**
+   ```bash
+   npm run dev
+   ```
+   Open `http://localhost:3000` in your browser.
+
+---
+
+## 🛠️ Built With
+
+- **Frontend**: React 18, Vite, TypeScript, Tailwind CSS, Lucide Icons, Motion
+- **Backend / API**: Express.js server bundled with Esbuild
+- **AI Models**: Google `@google/genai` (Gemini 3.6 Flash), `@mlc-ai/web-llm`
+- **PDF Parsing**: `pdfjs-dist`
+
+---
+
+## 📜 License
+
+Distributed under the MIT License. See `LICENSE` for more information.
