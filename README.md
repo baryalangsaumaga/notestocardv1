@@ -86,6 +86,17 @@ Notes to Card is configured for native mobile cross-platform build using **Capac
    VITE_API_BASE_URL=https://your-api-domain.com
    ```
 
+### App Icon Assets
+
+The mobile and web app icon is included in:
+- `assets/icon/icon.png` (1024x1024 master icon for native Capacitor generation)
+- `public/icon.png`, `public/favicon.png`, `public/apple-touch-icon.png` (Web favicon & PWA home screen icon)
+
+To generate all Android mipmap icons & iOS AppIcon sets automatically:
+```bash
+npx @capacitor/assets generate --iconPath assets/icon/icon.png
+```
+
 ---
 
 ## 🛠️ Built With
